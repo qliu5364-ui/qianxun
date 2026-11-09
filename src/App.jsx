@@ -242,7 +242,7 @@ function About() {
       <div className="container">
         <div className="panel glass reveal">
           <div className="photo-wrap">
-            <img className="photo" src={asset("avatar.png")} alt="刘洪安" />
+            <img className="photo" src={asset("avatar.webp")} alt="刘洪安" />
             <div className="photo-tag glass">刘洪安 · 短视频运营 / 短视频编导</div>
           </div>
           <div className="info">
