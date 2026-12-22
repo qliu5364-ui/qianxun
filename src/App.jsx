@@ -62,16 +62,39 @@ function useCountUp(target, duration = 1600) {
   return ref;
 }
 
-/* 视频卡片：自动循环播放 */
-function HoverVideo({ src, ...props }) {
+/* 视频卡片：自动循环播放（defer 时进入视口附近才加载，避免同页多视频并发下载） */
+function HoverVideo({ src, defer = false, ...props }) {
   const ref = useRef(null);
+  const [ready, setReady] = useState(!defer);
+
   useEffect(() => {
-    ref.current?.play().catch(() => {});
-  }, []);
+    if (!defer) {
+      ref.current?.play().catch(() => {});
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setReady(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "400px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [defer]);
+
+  useEffect(() => {
+    if (ready) ref.current?.play().catch(() => {});
+  }, [ready]);
+
   return (
     <video
       ref={ref}
-      src={src}
+      src={ready ? src : undefined}
       muted
       loop
       autoPlay
@@ -131,6 +154,7 @@ function Navbar() {
       <div className="links">
         <a href="#about">个人经历</a>
         <a href="#works">精选项目</a>
+        <a href="#ai-works">AI 作品</a>
         <a href="#services">服务领域</a>
         <a href="#process">工作流程</a>
         <a href="#strengths">个人优势</a>
@@ -343,8 +367,57 @@ function Lightbox({ work, onClose }) {
   );
 }
 
-function Works() {
+/* 作品卡片网格 + 灯箱：精选项目与 AI 作品共用 */
+function WorkGrid({ works, defer }) {
   const [active, setActive] = useState(null);
+  return (
+    <>
+      <div className="grid">
+        {works.map((w) => (
+          <div
+            className="work-card glass reveal"
+            key={w.idx}
+            role="button"
+            tabIndex={0}
+            onClick={() => setActive(w)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setActive(w);
+              }
+            }}
+          >
+            <div className="video-box">
+              <HoverVideo src={w.src} defer={defer} />
+              <span className="idx">{w.idx}</span>
+              <div className="play-hint">
+                <span className="circle">
+                  <Icon d={icons.play} size={26} />
+                </span>
+                <span className="ph-text">点击放大观看</span>
+              </div>
+              {w.project && <span className="proj-tag">{w.project}</span>}
+            </div>
+            <div className="body">
+              <h3>{w.title}</h3>
+              <p>{w.desc}</p>
+              <div className="tags">
+                {w.tags.map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+              </div>
+            </div>
+            <span className="card-shine" />
+          </div>
+        ))}
+      </div>
+
+      {active && <Lightbox work={active} onClose={() => setActive(null)} />}
+    </>
+  );
+}
+
+function Works() {
   const works = [
     // —— 武汉市中医医院 · 中医张压西抖音号 ——
     {
@@ -410,48 +483,71 @@ function Works() {
           </div>
           <span className="head-side">DOUYIN SHOWREEL</span>
         </div>
-        <div className="grid">
-          {works.map((w) => (
-            <div
-              className="work-card glass reveal"
-              key={w.idx}
-              role="button"
-              tabIndex={0}
-              onClick={() => setActive(w)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setActive(w);
-                }
-              }}
-            >
-              <div className="video-box">
-                <HoverVideo src={w.src} />
-                <span className="idx">{w.idx}</span>
-                <div className="play-hint">
-                  <span className="circle">
-                    <Icon d={icons.play} size={26} />
-                  </span>
-                  <span className="ph-text">点击放大观看</span>
-                </div>
-                {w.project && <span className="proj-tag">{w.project}</span>}
-              </div>
-              <div className="body">
-                <h3>{w.title}</h3>
-                <p>{w.desc}</p>
-                <div className="tags">
-                  {w.tags.map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              </div>
-              <span className="card-shine" />
-            </div>
-          ))}
-        </div>
+        <WorkGrid works={works} />
       </div>
+    </section>
+  );
+}
 
-      {active && <Lightbox work={active} onClose={() => setActive(null)} />}
+/* ---------- AI 作品 ---------- */
+function AIWorks() {
+  const works = [
+    {
+      src: asset("ai2.mp4"),
+      idx: "01",
+      title: "百年传承 · 臻选好茶｜茶叶礼盒广告",
+      desc: "暗调光影搭配中式器物，礼盒、盖碗与散茶层层推入镜头，用书法字与信息条串联「匠心工艺 · 天然原叶 · 回甘悠长」，把产品质感做成高端品牌片的观感。",
+      tags: ["AI 品牌广告", "产品质感", "中式美学"],
+      project: "AI 商业广告",
+    },
+    {
+      src: asset("ai3.mp4"),
+      idx: "02",
+      title: "走进《星月夜》｜美术馆沉浸场景",
+      desc: "AI 生成的美术馆空间，暖色石材墙面与射灯光晕衬托梵高《星月夜》，观众穿行其间，用环境的呼吸感营造沉浸式观展氛围。",
+      tags: ["AI 场景", "艺术氛围", "沉浸叙事"],
+      project: "AI 场景叙事",
+    },
+    {
+      src: asset("ai4.mp4"),
+      idx: "03",
+      title: "黑色速干训练衣｜产品视觉展示",
+      desc: "暗背景高对比布光，特写与缓慢推镜突出面料贴合度、肌肉线条与剪裁细节，用克制的镜头语言传递运动服饰的功能感与高级感。",
+      tags: ["AI 产品视觉", "布光质感", "服饰展示"],
+      project: "AI 产品视觉",
+    },
+    {
+      src: asset("ai5.mp4"),
+      idx: "04",
+      title: "课桌上的青春｜校园剧情片段",
+      desc: "教室、校服、堆叠的书本与自然侧光，AI 生成的表演细节与微表情撑起情绪，适合青春题材短剧的开场与情绪铺垫。",
+      tags: ["AI 剧情短片", "青春校园", "情绪氛围"],
+      project: "AI 剧情短片",
+    },
+    {
+      src: asset("ai1.mp4"),
+      idx: "05",
+      title: "AI 影像片段｜画面质感与镜头语言",
+      desc: "独立的 AI 生成片段，围绕光影层次、材质细节与镜头运动验证提示词对画面的控制力，用于成片前的视觉风格测试。",
+      tags: ["AI 生成", "提示词测试", "画面质感"],
+      project: "AI 影像实验",
+    },
+  ];
+  return (
+    <section id="ai-works" className="works ai-works">
+      <div className="divider" />
+      <div className="container">
+        <div className="head reveal">
+          <div>
+            <span className="section-label">AI WORKS</span>
+            <h2>
+              AI <span style={{ color: "var(--accent)" }}>作品</span>
+            </h2>
+          </div>
+          <span className="head-side">AI VIDEO SHOWREEL</span>
+        </div>
+        <WorkGrid works={works} defer />
+      </div>
     </section>
   );
 }
@@ -682,6 +778,7 @@ export default function App() {
       <Hero />
       <About />
       <Works />
+      <AIWorks />
       <Services />
       <Process />
       <Strengths />
